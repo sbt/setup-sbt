@@ -6,9 +6,9 @@ inputs:
     required: true
     default: 2.1.4
   disk-cache:
-    description: "How the sbt 2.x disk cache is restored and saved: true or weekly (one cache per week and build definition, saved once), default-branch (a new cache saved by every push to the default branch, restored by all other runs), or false or off (no disk cache)"
+    description: 'How the sbt 2.x disk cache is restored and saved: "weekly" (one cache per week and build definition, saved by the first job that finishes and not updated afterwards), "default-branch" (a new cache saved by every push to the default branch and restored by all other runs), or "off" (no disk cache). "true" is also accepted and equivalent to "weekly", and "false" is equivalent to "off".'
     required: false
-    default: true
+    default: weekly
   disk-cache-key:
     description: "Extra part of the disk cache key, such as the job id and the matrix values, so that jobs building different modules get separate disk caches"
     required: false
