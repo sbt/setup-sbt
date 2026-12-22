@@ -86,15 +86,14 @@ runs:
         key: ${{ steps.cache-paths.outputs.sbt_diskcachekey }}-${{ steps.cache-paths.outputs.sbt_monday }}-${{ hashFiles('**/*.sbt', '**/*.properties') }}
         restore-keys: ${{ steps.cache-paths.outputs.sbt_diskcachekey }}
     # The boot directory only holds the sbt versions named in the project/build.properties files and the Scala versions
-    # they run on, which never change for a given version, so a key made of those files identifies its content. The job is
-    # part of the key because jobs may boot different sbt versions, such as the ones of scripted tests, and the first job
-    # that saves the cache would otherwise decide what all of them get.
+    # they run on, which never change for a given version, so a key made of those files identifies its content, and all
+    # jobs can share it.
     - name: sbt boot directory cache
       if: inputs.boot-cache == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.sbt/boot
-        key: ${{ steps.cache-paths.outputs.sbt_bootcachekey }}-${{ github.job }}-${{ hashFiles('**/project/build.properties') }}
+        key: ${{ steps.cache-paths.outputs.sbt_bootcachekey }}-${{ hashFiles('**/project/build.properties') }}
     - name: "Download and Install sbt"
       shell: bash
       env:

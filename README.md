@@ -55,7 +55,7 @@ steps:
 
 ### sbt boot directory cache
 
-The sbt runner downloads the sbt version of the build, named in `project/build.properties`, together with the Scala version it runs on, to `~/.sbt/boot`, which is about 100 MB for sbt 2.x. setup-sbt caches that directory under a key made of the OS, the architecture, the job id and a hash of all `project/build.properties` files, so that it is only downloaded again when an sbt version changes. The job id is part of the key because jobs may boot different sbt versions, such as those of scripted tests. This can be opted out as follows:
+The sbt runner downloads the sbt version of the build, named in `project/build.properties`, together with the Scala version it runs on, to `~/.sbt/boot`, which is about 100 MB for sbt 2.x. setup-sbt caches that directory under a key made of the OS, the architecture and a hash of all `project/build.properties` files, so that it is only downloaded again when an sbt version changes. All jobs share the cache, and it is saved by the first job that finishes, so if some jobs boot sbt versions that others don't, such as those of scripted tests, those jobs may still download them. This can be opted out as follows:
 
 ```yaml
 - uses: sbt/setup-sbt@v1
