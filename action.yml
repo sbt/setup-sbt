@@ -6,9 +6,13 @@ inputs:
     required: true
     default: 2.1.4
   disk-cache:
-    description: "Enable sbt 2.x disk cache"
+    description: 'How the sbt 2.x disk cache is restored and saved: "weekly" (one cache per week and build definition, saved by the first job that finishes and not updated afterwards), "default-branch" (a new cache saved by every push to the default branch and restored by all other runs), or "off" (no disk cache). "true" is also accepted and equivalent to "weekly", and "false" is equivalent to "off".'
     required: false
-    default: true
+    default: weekly
+  disk-cache-key:
+    description: "Extra part of the disk cache key, such as the job id and the matrix values, so that jobs building different modules get separate disk caches"
+    required: false
+    default: ""
 runs:
   using: "composite"
   steps:
@@ -18,7 +22,18 @@ runs:
       env:
         SBT_RUNNER_VERSION: ${{ inputs.sbt-runner-version }}
         SBT_CACHE_KEY_VERSION: 1.5.3
+        DISK_CACHE_KEY: ${{ inputs.disk-cache-key }}
+        DISK_CACHE: ${{ inputs.disk-cache }}
       run: |
+        case "$DISK_CACHE" in
+          true | weekly) echo "disk_cache=weekly" >> "$GITHUB_OUTPUT" ;;
+          default-branch) echo "disk_cache=default-branch" >> "$GITHUB_OUTPUT" ;;
+          false | off) echo "disk_cache=off" >> "$GITHUB_OUTPUT" ;;
+          *)
+            echo "::error::disk-cache must be true, weekly, default-branch, false or off, not '$DISK_CACHE'"
+            exit 1
+            ;;
+        esac
         JDK_VERSION=0
         if [[ -x "$(command -v java)" ]]; then
           JDK_VERSION=$(java -version 2>&1 | head -n 1 | sed -e 's/.*"\(.*\)"\(.*\)/\1/; 1q')
@@ -40,7 +55,11 @@ runs:
           echo "sbt_monday=$(date -d "last Monday" +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
         fi
         echo "sbt_cachekey=$RUNNER_OS-$RUNNER_ARCH-sbt-runner-$SBT_RUNNER_VERSION-$SBT_CACHE_KEY_VERSION" >> "$GITHUB_OUTPUT"
-        echo "sbt_diskcachekey=$RUNNER_OS-$RUNNER_ARCH-java$JDK_VERSION-sbt-diskcache-$SBT_CACHE_KEY_VERSION" >> "$GITHUB_OUTPUT"
+        SBT_DISKCACHEKEY="$RUNNER_OS-$RUNNER_ARCH-java$JDK_VERSION-sbt-diskcache-$SBT_CACHE_KEY_VERSION"
+        if [[ -n "$DISK_CACHE_KEY" ]]; then
+          SBT_DISKCACHEKEY="$SBT_DISKCACHEKEY-$DISK_CACHE_KEY"
+        fi
+        echo "sbt_diskcachekey=$SBT_DISKCACHEKEY" >> "$GITHUB_OUTPUT"
     - name: Check tool cache
       id: cache-tool-dir
       shell: bash
@@ -74,12 +93,35 @@ runs:
         fi
     - name: sbt 2.x disk cache
       id: disk-cache
-      if: inputs.disk-cache == 'true'
+      if: steps.cache-paths.outputs.disk_cache == 'weekly'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.cache-paths.outputs.sbt_diskcache }}
         key: ${{ steps.cache-paths.outputs.sbt_diskcachekey }}-${{ steps.cache-paths.outputs.sbt_monday }}-${{ hashFiles('**/*.sbt', '**/*.properties') }}
         restore-keys: ${{ steps.cache-paths.outputs.sbt_diskcachekey }}
+    # In the default-branch mode, pushes to the default branch start from an empty disk cache and save a new one at the
+    # end of the job: sbt doesn't remove outdated entries from its disk cache, so restoring the previous cache first would
+    # make it grow with every push. lookup-only skips the download, and the key is new, so the post step saves it.
+    - name: sbt 2.x disk cache (save on the default branch)
+      if: >-
+        steps.cache-paths.outputs.disk_cache == 'default-branch' &&
+        github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.cache-paths.outputs.sbt_diskcache }}
+        key: ${{ steps.cache-paths.outputs.sbt_diskcachekey }}-${{ github.sha }}
+        lookup-only: true
+    # All other runs restore the most recent cache saved by the default branch, and don't save one: it would only be
+    # visible to their own branch, while counting towards the repository's cache quota.
+    - name: sbt 2.x disk cache (restore from the default branch)
+      if: >-
+        steps.cache-paths.outputs.disk_cache == 'default-branch' &&
+        !(github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.cache-paths.outputs.sbt_diskcache }}
+        key: ${{ steps.cache-paths.outputs.sbt_diskcachekey }}-${{ github.sha }}
+        restore-keys: ${{ steps.cache-paths.outputs.sbt_diskcachekey }}-
     - name: "Download and Install sbt"
       shell: bash
       env:
