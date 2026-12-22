@@ -55,12 +55,12 @@ steps:
 
 ### Opting out of disk cache
 
-By default setup-sbt enables the disk cache on sbt 2.x. This can be opted out as follows:
+By default setup-sbt enables the disk cache on sbt 2.x. This can be opted out as follows (`false` works as well):
 
 ```yaml
 - uses: sbt/setup-sbt@v1
   with:
-    disk-cache: false
+    disk-cache: off
 - name: Build and test
   shell: bash
   run: sbt -v +test
