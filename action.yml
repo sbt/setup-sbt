@@ -9,6 +9,10 @@ inputs:
     description: "Enable sbt 2.x disk cache"
     required: false
     default: true
+  boot-cache:
+    description: "Cache ~/.sbt/boot, where the sbt runner puts the sbt versions of the build (and the Scala versions they run on), so that they aren't downloaded again in every job"
+    required: false
+    default: true
 runs:
   using: "composite"
   steps:
@@ -40,6 +44,7 @@ runs:
           echo "sbt_monday=$(date -d "last Monday" +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
         fi
         echo "sbt_cachekey=$RUNNER_OS-$RUNNER_ARCH-sbt-runner-$SBT_RUNNER_VERSION-$SBT_CACHE_KEY_VERSION" >> "$GITHUB_OUTPUT"
+        echo "sbt_bootcachekey=$RUNNER_OS-$RUNNER_ARCH-sbt-boot-$SBT_CACHE_KEY_VERSION" >> "$GITHUB_OUTPUT"
         echo "sbt_diskcachekey=$RUNNER_OS-$RUNNER_ARCH-java$JDK_VERSION-sbt-diskcache-$SBT_CACHE_KEY_VERSION" >> "$GITHUB_OUTPUT"
     - name: Check tool cache
       id: cache-tool-dir
@@ -80,6 +85,15 @@ runs:
         path: ${{ steps.cache-paths.outputs.sbt_diskcache }}
         key: ${{ steps.cache-paths.outputs.sbt_diskcachekey }}-${{ steps.cache-paths.outputs.sbt_monday }}-${{ hashFiles('**/*.sbt', '**/*.properties') }}
         restore-keys: ${{ steps.cache-paths.outputs.sbt_diskcachekey }}
+    # The boot directory only holds the sbt versions named in the project/build.properties files and the Scala versions
+    # they run on, which never change for a given version, so a key made of those files identifies its content, and all
+    # jobs can share it.
+    - name: sbt boot directory cache
+      if: inputs.boot-cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.sbt/boot
+        key: ${{ steps.cache-paths.outputs.sbt_bootcachekey }}-${{ hashFiles('**/project/build.properties') }}
     - name: "Download and Install sbt"
       shell: bash
       env:
