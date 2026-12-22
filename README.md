@@ -91,7 +91,7 @@ jobs:
           disk-cache-key: ${{ github.job }}-${{ matrix.project }}
       - name: Build and test
         shell: bash
-        run: sbt -v ${{ matrix.project }}/testFull
+        run: sbt -v ${{ matrix.project }}/test
 ```
 
 - Pushes to the default branch build without restoring a cache, so that each cache holds exactly what one build needs: sbt doesn't remove outdated entries from its disk cache, so restoring the previous cache before saving a new one would make it grow with every push. GitHub evicts the caches that aren't used anymore.
