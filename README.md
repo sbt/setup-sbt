@@ -98,7 +98,7 @@ jobs:
 - Other runs restore the cache but don't save one: a cache saved by a pull request is only visible to that pull request, but counts towards the repository's cache quota.
 - `disk-cache-key` adds a part to the key, both in this mode and in the weekly one. Set it to the job and matrix values when jobs build different parts of the project, so that each of them gets a cache with what it builds. When you use it, set it in every job of the repository that uses the disk cache, as the key without it is a prefix of the keys with it.
 
-The disk cache also holds test results, and on sbt 2.x `test` skips the tests whose inputs didn't change since they last passed. Use `testFull` to run all tests while still reusing the compilation results.
+The disk cache also holds test results, so on sbt 2.x `test` skips the tests whose inputs didn't change since they last passed, in CI as well. If your tests depend on things sbt doesn't track as their inputs, such as databases or other external services, files outside the classpath or environment variables, use `testFull` to run all of them while still reusing the compilation results.
 
 Why is this GitHub Action needed?
 ---------------------------------
