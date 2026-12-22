@@ -6,17 +6,13 @@ inputs:
     required: true
     default: 2.1.4
   disk-cache:
-    description: "Enable sbt 2.x disk cache"
+    description: "How the sbt 2.x disk cache is restored and saved: true or weekly (one cache per week and build definition, saved once), default-branch (a new cache saved by every push to the default branch, restored by all other runs), or false or off (no disk cache)"
     required: false
     default: true
   disk-cache-key:
     description: "Extra part of the disk cache key, such as the job id and the matrix values, so that jobs building different modules get separate disk caches"
     required: false
     default: ""
-  disk-cache-mode:
-    description: "How the disk cache is restored and saved: weekly (one cache per week and build definition, saved once) or default-branch (a new cache saved by every push to the default branch, restored by all other runs)"
-    required: false
-    default: weekly
 runs:
   using: "composite"
   steps:
@@ -27,12 +23,17 @@ runs:
         SBT_RUNNER_VERSION: ${{ inputs.sbt-runner-version }}
         SBT_CACHE_KEY_VERSION: 1.5.3
         DISK_CACHE_KEY: ${{ inputs.disk-cache-key }}
-        DISK_CACHE_MODE: ${{ inputs.disk-cache-mode }}
+        DISK_CACHE: ${{ inputs.disk-cache }}
       run: |
-        if [[ "$DISK_CACHE_MODE" != "weekly" && "$DISK_CACHE_MODE" != "default-branch" ]]; then
-          echo "::error::disk-cache-mode must be weekly or default-branch, not '$DISK_CACHE_MODE'"
-          exit 1
-        fi
+        case "$DISK_CACHE" in
+          true | weekly) echo "disk_cache=weekly" >> "$GITHUB_OUTPUT" ;;
+          default-branch) echo "disk_cache=default-branch" >> "$GITHUB_OUTPUT" ;;
+          false | off) echo "disk_cache=off" >> "$GITHUB_OUTPUT" ;;
+          *)
+            echo "::error::disk-cache must be true, weekly, default-branch, false or off, not '$DISK_CACHE'"
+            exit 1
+            ;;
+        esac
         JDK_VERSION=0
         if [[ -x "$(command -v java)" ]]; then
           JDK_VERSION=$(java -version 2>&1 | head -n 1 | sed -e 's/.*"\(.*\)"\(.*\)/\1/; 1q')
@@ -92,7 +93,7 @@ runs:
         fi
     - name: sbt 2.x disk cache
       id: disk-cache
-      if: inputs.disk-cache == 'true' && inputs.disk-cache-mode == 'weekly'
+      if: steps.cache-paths.outputs.disk_cache == 'weekly'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.cache-paths.outputs.sbt_diskcache }}
@@ -103,7 +104,7 @@ runs:
     # make it grow with every push. lookup-only skips the download, and the key is new, so the post step saves it.
     - name: sbt 2.x disk cache (save on the default branch)
       if: >-
-        inputs.disk-cache == 'true' && inputs.disk-cache-mode == 'default-branch' &&
+        steps.cache-paths.outputs.disk_cache == 'default-branch' &&
         github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
@@ -114,7 +115,7 @@ runs:
     # visible to their own branch, while counting towards the repository's cache quota.
     - name: sbt 2.x disk cache (restore from the default branch)
       if: >-
-        inputs.disk-cache == 'true' && inputs.disk-cache-mode == 'default-branch' &&
+        steps.cache-paths.outputs.disk_cache == 'default-branch' &&
         !(github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:

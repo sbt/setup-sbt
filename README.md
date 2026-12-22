@@ -68,9 +68,9 @@ By default setup-sbt enables the disk cache on sbt 2.x. This can be opted out as
 
 ### Keeping the disk cache up to date
 
-By default (`disk-cache-mode: weekly`), the disk cache key consists of the OS, the architecture, the JDK version, the Monday of the current week and a hash of the build definition. The first job that finishes saves the cache under that key, and as `actions/cache` doesn't save a cache whose key already exists, it then stays as it is until the next week or the next change to the build definition. That cache is also shared by all jobs, whatever they build.
+By default (`disk-cache: true`, or `disk-cache: weekly`), the disk cache key consists of the OS, the architecture, the JDK version, the Monday of the current week and a hash of the build definition. The first job that finishes saves the cache under that key, and as `actions/cache` doesn't save a cache whose key already exists, it then stays as it is until the next week or the next change to the build definition. That cache is also shared by all jobs, whatever they build.
 
-With `disk-cache-mode: default-branch`, every push to the default branch saves a new disk cache, and all other runs, such as pull requests, restore the most recent one:
+With `disk-cache: default-branch`, every push to the default branch saves a new disk cache, and all other runs, such as pull requests, restore the most recent one:
 
 ```yaml
 jobs:
@@ -87,7 +87,7 @@ jobs:
           java-version: 17
       - uses: sbt/setup-sbt@v1
         with:
-          disk-cache-mode: default-branch
+          disk-cache: default-branch
           disk-cache-key: ${{ github.job }}-${{ matrix.project }}
       - name: Build and test
         shell: bash
