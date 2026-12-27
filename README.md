@@ -55,16 +55,50 @@ steps:
 
 ### Opting out of disk cache
 
-By default setup-sbt enables the disk cache on sbt 2.x. This can be opted out as follows:
+By default setup-sbt enables the disk cache on sbt 2.x. This can be opted out as follows (`false` works as well):
 
 ```yaml
 - uses: sbt/setup-sbt@v1
   with:
-    disk-cache: false
+    disk-cache: off
 - name: Build and test
   shell: bash
   run: sbt -v +test
 ```
+
+### Keeping the disk cache up to date
+
+By default (`disk-cache: weekly`), the disk cache key consists of the OS, the architecture, the JDK version, the Monday of the current week and a hash of the build definition. The first job that finishes saves the cache under that key, and as `actions/cache` doesn't save a cache whose key already exists, it then stays as it is until the next week or the next change to the build definition. That cache is also shared by all jobs, whatever they build.
+
+With `disk-cache: default-branch`, every push to the default branch saves a new disk cache, and all other runs, such as pull requests, restore the most recent one:
+
+```yaml
+jobs:
+  test:
+    strategy:
+      matrix:
+        project: [core, server]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: sbt/setup-sbt@v1
+        with:
+          disk-cache: default-branch
+          disk-cache-key: ${{ github.job }}-${{ matrix.project }}
+      - name: Build and test
+        shell: bash
+        run: sbt -v ${{ matrix.project }}/test
+```
+
+- Pushes to the default branch build without restoring a cache, so that each cache holds exactly what one build needs: sbt doesn't remove outdated entries from its disk cache, so restoring the previous cache before saving a new one would make it grow with every push. GitHub evicts the caches that aren't used anymore.
+- Other runs restore the cache but don't save one: a cache saved by a pull request is only visible to that pull request, but counts towards the repository's cache quota.
+- `disk-cache-key` adds a part to the key, both in this mode and in the weekly one. Set it to the job and matrix values when jobs build different parts of the project, so that each of them gets a cache with what it builds. When you use it, set it in every job of the repository that uses the disk cache, as the key without it is a prefix of the keys with it.
+
+The disk cache also holds test results, so on sbt 2.x `test` skips the tests whose inputs didn't change since they last passed, in CI as well. If your tests depend on things sbt doesn't track as their inputs, such as databases or other external services, files outside the classpath or environment variables, use `testFull` to run all of them while still reusing the compilation results.
 
 Why is this GitHub Action needed?
 ---------------------------------
