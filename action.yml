@@ -21,7 +21,10 @@ runs:
       run: |
         JDK_VERSION=0
         if [[ -x "$(command -v java)" ]]; then
-          JDK_VERSION=$(java -version 2>&1 | head -n 1 | sed -e 's/.*"\(.*\)"\(.*\)/\1/; 1q')
+          # Take the version from the line that has it: when JDK_JAVA_OPTIONS or JAVA_TOOL_OPTIONS is set, the first line is
+          # "NOTE: Picked up ..." or "Picked up ..." instead
+          JDK_VERSION=$(java -version 2>&1 | sed -n 's/.* version "\([^"]*\)".*/\1/p' | head -n 1)
+          JDK_VERSION=${JDK_VERSION:-0}
         fi
         if [[ "$RUNNER_OS" == "Windows" ]]; then
           echo "sbt_toolpath=$RUNNER_TOOL_CACHE\\sbt\\$SBT_RUNNER_VERSION" >> "$GITHUB_OUTPUT"
